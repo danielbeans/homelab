@@ -3,16 +3,37 @@ services:
   paseo:
     image: $PASEO_IMAGE
     container_name: paseo
+    network_mode: service:tailscale
     user: $PUID:$PGID
     environment:
       - PASEO_PASSWORD=$PASEO_PASSWORD
       - PASEO_HOSTNAMES=$PASEO_HOSTNAMES
     volumes:
-      - $HOST_VOLUME_PATH:/home/paseo
+      - $HOST_VOLUME_PATH/paseo:/home/paseo
       - $HOST_CODE_PATH:/workspace
+    depends_on:
+      - tailscale
+    restart: unless-stopped
+
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: code-ts
+    hostname: code
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY}
+      - TS_HOSTNAME=code
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=false
+    volumes:
+      - $HOST_VOLUME_PATH/tailscale:/var/lib/tailscale
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
     restart: unless-stopped
 
 networks:
   default:
     external: true
     name: nginx-proxy-manager
+    
