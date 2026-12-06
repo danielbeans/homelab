@@ -2,6 +2,7 @@
 services:
   paseo:
     image: $PASEO_IMAGE
+    pull_policy: never
     container_name: paseo
     network_mode: service:tailscale
     user: $PUID:$PGID
