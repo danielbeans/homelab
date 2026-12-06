@@ -2,7 +2,7 @@
 services:
   paseo:
     image: $PASEO_IMAGE
-    pull_policy: never
+    pull_policy: never # fix this, sometimes I don't want a local image
     container_name: paseo
     network_mode: service:tailscale
     user: $PUID:$PGID
