@@ -1,6 +1,10 @@
 FROM ghcr.io/getpaseo/paseo:latest
 
 USER root
+
+RUN apt-get update \
+  && apt-get install -y make
+
 RUN npm install -g @anthropic-ai/claude-code
 
 # Install MISE and tools system-wide, then ensure shims exist and add shims path to PATH
