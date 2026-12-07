@@ -3,6 +3,44 @@ FROM ghcr.io/getpaseo/paseo:latest
 USER root
 RUN npm install -g @anthropic-ai/claude-code
 
-RUN curl -fsSL https://omp.sh/install | sh
-# Where omp is installed
-ENV PATH="/home/paseo/.local/bin:$PATH"
+# Install MISE and tools system-wide, then ensure shims exist and add shims path to PATH
+RUN curl -fsSL https://mise.run | MISE_INSTALL_PATH=/usr/local/bin/mise sh
+RUN mkdir -p /etc/mise && cat > /etc/mise/config.toml <<'EOF'
+[tools]
+bun = "latest"
+python = "3.12"
+"github:can1357/oh-my-pi" = "latest"
+EOF
+RUN mise install --system && mise reshim --system
+ENV PATH=/usr/local/share/mise/shims:$PATH
+
+# Install omp extensions
+RUN omp install npm:@plannotator/pi-extension
+
+# Install sshd to ssh into this container
+#RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssh-server \
+  && rm -rf /var/lib/apt/lists/* \
+  && rm -f /etc/ssh/ssh_host_* \
+  && mkdir -p /run/sshd
+
+# Public keys from the repo: every *.pub under keys/, including subfolders.
+#COPY keys/ /tmp/ssh-keys/
+#RUN find /tmp/ssh-keys -type f -name '*.pub' -exec cat {} + > /etc/ssh/authorized_keys \
+  && chmod 644 /etc/ssh/authorized_keys \
+  && rm -rf /tmp/ssh-keys
+
+#COPY sshd_config /etc/ssh/sshd_config.paseo
+#COPY scripts/start_with_sshd.sh /usr/local/bin/start_with_sshd.sh
+#RUN chmod 644 /etc/ssh/sshd_config \
+  && chmod 755 /usr/local/bin/start_with_sshd.sh
+
+# Name of the shared login account the entrypoint creates from PUID/PGID.
+# Everyone SSHes in as this; access is controlled by keys/ in the repo.
+#ENV RUN_AS=dev
+
+# No USER line: the container starts as root so sshd can run as root.
+#ENTRYPOINT ["/usr/local/bin/start_with_sshd.sh"]
+# Replace with the base image's original ENTRYPOINT + CMD, combined. Find them with:
+#   docker inspect ghcr.io/getpaseo/paseo:latest --format '{{json .Config.Entrypoint}} {{json .Config.Cmd}}'
+#CMD ["REPLACE_WITH_ORIGINAL_ENTRYPOINT", "AND_CMD"]
