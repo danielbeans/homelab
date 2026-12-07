@@ -1,0 +1,25 @@
+Port 22
+ListenAddress 0.0.0.0
+
+# Persistent host key (volume), so VS Code doesn't warn after rebuilds
+HostKey /etc/ssh/host_keys/ssh_host_ed25519_key
+
+# Keys only. First file is baked from keys/ in the repo; the second lets you
+# add a key at runtime in your home volume without rebuilding.
+PubkeyAuthentication yes
+AuthorizedKeysFile /etc/ssh/authorized_keys .ssh/authorized_keys
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+
+# Lets a key in keys/ set its owner's git identity, e.g. prefix the .pub line with
+#   environment="GIT_AUTHOR_NAME=Alice",environment="GIT_COMMITTER_NAME=Alice" ssh-ed25519 AAAA...
+PermitUserEnvironment GIT_AUTHOR_*,GIT_COMMITTER_*
+
+# PAM loads /etc/environment into sessions (container env: API keys, PATH)
+UsePAM yes
+
+# VS Code Remote-SSH needs TCP forwarding and SFTP
+AllowTcpForwarding yes
+Subsystem sftp internal-sftp
+X11Forwarding no
