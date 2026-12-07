@@ -19,21 +19,21 @@ RUN omp install npm:@plannotator/pi-extension
 
 # Install sshd to ssh into this container
 #RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssh-server \
-  && rm -rf /var/lib/apt/lists/* \
-  && rm -f /etc/ssh/ssh_host_* \
-  && mkdir -p /run/sshd
+#  && apt-get install -y --no-install-recommends openssh-server \
+#  && rm -rf /var/lib/apt/lists/* \
+#  && rm -f /etc/ssh/ssh_host_* \
+#  && mkdir -p /run/sshd
 
 # Public keys from the repo: every *.pub under keys/, including subfolders.
 #COPY keys/ /tmp/ssh-keys/
 #RUN find /tmp/ssh-keys -type f -name '*.pub' -exec cat {} + > /etc/ssh/authorized_keys \
-  && chmod 644 /etc/ssh/authorized_keys \
-  && rm -rf /tmp/ssh-keys
+#  && chmod 644 /etc/ssh/authorized_keys \
+#  && rm -rf /tmp/ssh-keys
 
 #COPY sshd_config /etc/ssh/sshd_config.paseo
 #COPY scripts/start_with_sshd.sh /usr/local/bin/start_with_sshd.sh
 #RUN chmod 644 /etc/ssh/sshd_config \
-  && chmod 755 /usr/local/bin/start_with_sshd.sh
+#  && chmod 755 /usr/local/bin/start_with_sshd.sh
 
 # Name of the shared login account the entrypoint creates from PUID/PGID.
 # Everyone SSHes in as this; access is controlled by keys/ in the repo.
