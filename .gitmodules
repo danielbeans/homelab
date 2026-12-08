@@ -1,0 +1,3 @@
+[submodule "homelab-config"]
+	path = homelab-config
+	url = git@github.com:danielbeans/homelab-config.git
