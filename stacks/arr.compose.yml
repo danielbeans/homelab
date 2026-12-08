@@ -10,7 +10,7 @@ services:
     volumes:
       - $HOST_VOLUME_PATH/radarr:/config
       - $PLEX_MEDIA_PATH/movies:/movies
-      - $HOST_VOLUME_PATH/downloads:/downloads
+      - $HOST_DOWNLOAD_PATH:/downloads
     restart: unless-stopped
 
   sonarr:
@@ -24,7 +24,7 @@ services:
       - $HOST_VOLUME_PATH/sonarr:/config
       - $PLEX_MEDIA_PATH/tv:/tv
       - $PLEX_MEDIA_PATH/anime:/anime
-      - $HOST_VOLUME_PATH/downloads:/downloads
+      - $HOST_DOWNLOAD_PATH:/downloads
     restart: unless-stopped
 
   prowlarr:
@@ -65,7 +65,7 @@ services:
       - TZ=$TIMEZONE
     volumes:
       - $HOST_VOLUME_PATH/rdtclient:/data/db
-      - $HOST_VOLUME_PATH/downloads:/data/downloads
+      - $HOST_DOWNLOAD_PATH:/data/downloads
     restart: unless-stopped
 
   # decypharr:

@@ -11,6 +11,10 @@ services:
     volumes:
       - $HOST_VOLUME_PATH:/config
       - $HOST_VOLUME_MEDIA_PATH:/data
+      - type: tmpfs # set Settings → Transcoder → temporary directory to /transcode
+        target: /transcode
+        tmpfs:
+          size: 17179869184 # 16 GiB
 networks:
   default:
     external: true
