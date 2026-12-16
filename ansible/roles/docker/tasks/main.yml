@@ -38,6 +38,12 @@
     name: [docker-ce, docker-ce-cli, containerd.io, docker-buildx-plugin, docker-compose-plugin]
     update_cache: "{{ docker_repo is changed }}"
 
+- name: Let daniel use Docker without sudo
+  ansible.builtin.user:
+    name: daniel
+    groups: docker
+    append: true
+
 - name: Apply Docker changes now
   ansible.builtin.meta: flush_handlers
 

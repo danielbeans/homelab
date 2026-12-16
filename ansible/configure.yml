@@ -5,16 +5,19 @@
   gather_facts: false # done by hand below, once the VM has booted
   pre_tasks:
     - name: Wait for SSH
+      tags: always # also when running a single role with --tags
       ansible.builtin.wait_for_connection:
         timeout: 300
 
     - name: Wait for cloud-init to finish
+      tags: always
       ansible.builtin.command: cloud-init status --wait
       register: cloud_init
       changed_when: false
       failed_when: cloud_init.rc not in [0, 2] # 2 = finished with warnings
 
     - name: Gather facts
+      tags: always
       ansible.builtin.setup:
   roles:
     - { role: base, tags: base }
