@@ -1,0 +1,41 @@
+# Clones the template into a new VM. Skips any VM whose ID already exists.
+- name: Create VMs
+  hosts: debian_vms
+  gather_facts: false # the VM does not exist yet
+  serial: 1
+  tasks:
+    - name: Check whether the VM exists
+      ansible.builtin.command: qm status {{ vmid }}
+      delegate_to: pve
+      register: vm_status
+      changed_when: false
+      failed_when: false
+
+    - name: Create the VM
+      when: vm_status.rc != 0
+      delegate_to: pve
+      block:
+        - name: Copy the SSH public key to Proxmox
+          ansible.builtin.copy:
+            content: "{{ ssh_public_key }}\n"
+            dest: /tmp/vm-key.pub
+            mode: "0644"
+
+        - name: Clone the template
+          ansible.builtin.command: qm clone {{ template_vmid }} {{ vmid }} --name {{ inventory_hostname }} --full 1
+
+        - name: Set the size, IP and login
+          ansible.builtin.command: >-
+            qm set {{ vmid }}
+            --cores {{ cores }} --memory {{ memory_mb }}
+            {{ "--affinity " ~ affinity if affinity else "" }}
+            --onboot 1 --startup {{ startup }}
+            --ciuser ansible --sshkeys /tmp/vm-key.pub
+            --ipconfig0 ip={{ ansible_host }}/24,gw={{ lan_gateway }}
+            --nameserver {{ vm_nameserver }}
+
+        - name: Grow the disk
+          ansible.builtin.command: qm disk resize {{ vmid }} scsi0 {{ disk }}
+
+        - name: Start the VM
+          ansible.builtin.command: qm start {{ vmid }}

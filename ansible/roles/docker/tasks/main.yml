@@ -1,0 +1,59 @@
+# Written before Docker is installed, so its first start already obeys both files.
+- name: Create config directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: [/etc/docker, /etc/systemd/system/docker.service.d]
+
+- name: Make Docker wait for NFS
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/nfs.conf
+    content: |
+      [Unit]
+      RequiresMountsFor={{ nfs_mounts | join(' ') }}
+    mode: "0644"
+  when: nfs_mounts | length > 0
+  notify: Reload systemd
+
+- name: Set container DNS
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: "{{ {'dns': docker_dns} | to_nice_json }}\n"
+    mode: "0644"
+  when: docker_dns | length > 0
+  notify: Restart docker
+
+- name: Add the Docker repository
+  ansible.builtin.deb822_repository:
+    name: docker
+    uris: https://download.docker.com/linux/debian
+    suites: "{{ ansible_facts.distribution_release }}"
+    components: stable
+    signed_by: https://download.docker.com/linux/debian/gpg
+  register: docker_repo
+
+- name: Install Docker
+  ansible.builtin.apt:
+    name: [docker-ce, docker-ce-cli, containerd.io, docker-buildx-plugin, docker-compose-plugin]
+    update_cache: "{{ docker_repo is changed }}"
+
+- name: Apply Docker changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: Start Docker
+  ansible.builtin.systemd_service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Look for the shared network
+  ansible.builtin.command: docker network inspect nginx-proxy-manager
+  register: docker_npm_network
+  changed_when: false
+  failed_when: false
+
+- name: Create the shared network
+  ansible.builtin.command: docker network create nginx-proxy-manager
+  when: docker_npm_network.rc != 0
+  changed_when: true

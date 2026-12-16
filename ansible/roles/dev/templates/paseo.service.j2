@@ -1,0 +1,25 @@
+[Unit]
+Description=Paseo, runs AI coding agents
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# Same user as VS Code over SSH, so both share files, logins and tools.
+User=daniel
+WorkingDirectory=/srv/code
+# mise's shims come first, so agents get the versions each project asks for.
+Environment=PATH=/home/daniel/.local/share/mise/shims:/home/daniel/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PASEO_WEB_UI_ENABLED=true
+{% if dev_paseo_on_tailnet %}
+Environment=PASEO_LISTEN=127.0.0.1:6767,{{ dev_tailscale.Self.TailscaleIPs[0] }}:6767
+Environment=PASEO_HOSTNAMES={{ dev_tailscale.Self.DNSName.split('.')[0] }},{{ dev_tailscale.Self.DNSName.rstrip('.') }}
+{% else %}
+# Localhost only. Re-run Ansible after joining Tailscale and setting a paseo password.
+Environment=PASEO_LISTEN=127.0.0.1:6767
+{% endif %}
+ExecStart=/usr/local/bin/paseo daemon run
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,125 @@
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      [
+        acl,
+        ca-certificates,
+        curl,
+        nfs-common,
+        python3-debian,
+        qemu-guest-agent,
+        rsync,
+        unattended-upgrades,
+      ]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Start the guest agent
+  ansible.builtin.systemd_service:
+    name: qemu-guest-agent
+    state: started
+
+- name: Turn on automatic security updates
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    mode: "0644"
+
+- name: Set the timezone
+  community.general.timezone:
+    name: "{{ timezone }}"
+
+- name: Create shared groups
+  ansible.builtin.group:
+    name: "{{ item.name }}"
+    gid: "{{ item.gid }}"
+  loop: "{{ shared_groups }}"
+
+- name: Create daniel's own group
+  ansible.builtin.group:
+    name: daniel
+    gid: 3000
+
+- name: Create daniel
+  ansible.builtin.user:
+    name: daniel
+    uid: 3000
+    group: daniel
+    groups: "{{ ['sudo'] + (shared_groups | map(attribute='name')) }}"
+    append: true
+    shell: /bin/bash
+
+- name: Create a group for each service user
+  ansible.builtin.group:
+    name: "{{ item.name }}"
+    gid: "{{ item.id }}"
+  loop: "{{ service_users }}"
+
+- name: Create service users, which cannot log in
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    uid: "{{ item.id }}"
+    group: "{{ item.name }}"
+    groups: "{{ shared_groups | map(attribute='name') }}"
+    append: true
+    shell: /usr/sbin/nologin
+    create_home: false
+  loop: "{{ service_users }}"
+
+- name: Install daniel's SSH key
+  ansible.posix.authorized_key:
+    user: daniel
+    key: "{{ ssh_public_key }}"
+
+- name: Allow daniel passwordless sudo
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/daniel
+    content: "daniel ALL=(ALL) NOPASSWD:ALL\n"
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+- name: Create the appdata directory
+  ansible.builtin.file:
+    path: /srv/appdata
+    state: directory
+    mode: "0755"
+
+- name: Create this VM's own directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop: "{{ directories }}"
+
+- name: Free port 53
+  when: disable_dns_stub
+  block:
+    - name: Create the resolved config directory
+      ansible.builtin.file:
+        path: /etc/systemd/resolved.conf.d
+        state: directory
+        mode: "0755"
+
+    - name: Turn off the DNS stub listener
+      ansible.builtin.copy:
+        dest: /etc/systemd/resolved.conf.d/no-stub.conf
+        content: |
+          [Resolve]
+          DNSStubListener=no
+        mode: "0644"
+      notify: Restart resolved
+
+    - name: Use the real nameservers instead of the stub
+      ansible.builtin.file:
+        src: /run/systemd/resolve/resolv.conf
+        dest: /etc/resolv.conf
+        state: link
+        force: true
+      notify: Restart resolved
+
+- name: Apply DNS changes now
+  ansible.builtin.meta: flush_handlers

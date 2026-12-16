@@ -1,0 +1,25 @@
+timezone: America/New_York
+ssh_public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDAC/TcPEE66aErDXOahbzD6eCCew9y1Aol8SdvRNs5f"
+
+template_vmid: 9000
+vm_nameserver: 1.1.1.1 # not Pi-hole: the VMs must resolve names while it is down
+
+# Everything below is a default. Set the same name under a VM in the inventory to
+# replace it there (the whole list, not just one entry). [] means none.
+
+# Same numeric IDs as on TrueNAS, so file ownership matches over NFS.
+# daniel (id=3000) is always created, and joins every shared group, as do the service users.
+shared_groups:
+  - { name: media, gid: 4000 }
+  - { name: gameservers, gid: 4001 }
+  - { name: dev, gid: 4002 }
+# id is both the UID and the GID
+service_users:
+  - { name: docker-svc, id: 3100 }
+
+affinity: "" # host CPU threads the VM may run on, e.g. "0-7,16-23". Empty means any
+directories: []
+nfs_mounts: []
+nfs_archives: []
+docker_dns: []
+disable_dns_stub: false

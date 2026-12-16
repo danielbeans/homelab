@@ -1,0 +1,78 @@
+# mise only, no tools: each project's repo lists its own in mise.toml.
+- name: Add the mise repository
+  ansible.builtin.deb822_repository:
+    name: mise
+    uris: https://mise.jdx.dev/deb
+    suites: stable
+    components: main
+    signed_by: https://mise.jdx.dev/gpg-key.pub
+  register: dev_mise_repo
+
+- name: Install mise, git and compilers
+  ansible.builtin.apt:
+    name: [build-essential, git, mise]
+    update_cache: "{{ dev_mise_repo is changed }}"
+
+- name: Put mise's tools on the PATH for logins
+  ansible.builtin.copy:
+    dest: /etc/profile.d/mise.sh
+    content: |
+      export PATH="$HOME/.local/share/mise/shims:$PATH"
+    mode: "0644"
+
+- name: Activate mise in interactive shells
+  ansible.builtin.lineinfile:
+    path: /etc/bash.bashrc
+    line: eval "$(mise activate bash)"
+
+# Paseo is a service, so it gets a private Node in /opt/paseo. Projects never see it.
+- name: Install paseo's own Node
+  ansible.builtin.command: mise install-into --yes node@24 /opt/paseo
+  args:
+    creates: /opt/paseo/bin/node
+
+- name: Install paseo
+  ansible.builtin.command: /opt/paseo/bin/npm install --global @getpaseo/cli
+  args:
+    creates: /opt/paseo/bin/paseo
+  environment:
+    PATH: /opt/paseo/bin:/usr/bin:/bin
+  notify: Restart paseo
+
+- name: Add the paseo command
+  ansible.builtin.copy:
+    dest: /usr/local/bin/paseo
+    content: |
+      #!/bin/sh
+      exec /opt/paseo/bin/node /opt/paseo/bin/paseo "$@"
+    mode: "0755"
+
+# Paseo is opened to the tailnet only once the VM has joined and a password is set.
+- name: Read the VM's Tailscale address and name
+  ansible.builtin.command: tailscale status --json
+  register: dev_tailscale_status
+  changed_when: false
+  failed_when: false
+
+- name: Check whether paseo has a password
+  ansible.builtin.command: /usr/local/bin/paseo daemon config get daemon.auth.password --json
+  become_user: daniel
+  register: dev_paseo_password
+  changed_when: false
+
+- name: Add the paseo service
+  vars:
+    dev_tailscale: "{{ dev_tailscale_status.stdout | default('{}', true) | from_json }}"
+    dev_paseo_on_tailnet: "{{ dev_tailscale.BackendState | default('') == 'Running' and (dev_paseo_password.stdout | from_json).set }}"
+  ansible.builtin.template:
+    src: paseo.service.j2
+    dest: /etc/systemd/system/paseo.service
+    mode: "0644"
+  notify: Restart paseo
+
+- name: Start paseo
+  ansible.builtin.systemd_service:
+    name: paseo
+    state: started
+    enabled: true
+    daemon_reload: true
