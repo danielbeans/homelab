@@ -2,7 +2,7 @@
 x-panel-environment: &panel-environment
   APP_URL: $APP_URL
   APP_TIMEZONE: $APP_TIMEZONE
-  APP_SERVICE_AUTHOR: APP_SERVICE_AUTHOR
+  APP_SERVICE_AUTHOR: $APP_SERVICE_AUTHOR
   APP_ENV: "production"
   APP_DEBUG: "false"
   APP_ENVIRONMENT_ONLY: "false"
