@@ -61,7 +61,7 @@ services:
     networks:
       - internal
   panel:
-    image: ghcr.io/pterodactyl/panel:latest
+    image: ghcr.io/pterodactyl/panel:v2.0.0
     container_name: pterodactyl-panel
     restart: unless-stopped
     stop_grace_period: 90s
