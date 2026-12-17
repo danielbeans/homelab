@@ -1,65 +1,82 @@
 ---
-x-common:
-  database: &a1
-    MYSQL_PASSWORD: $MYSQL_PASSWORD
-    MYSQL_ROOT_PASSWORD: $MYSQL_ROOT_PASSWORD
-  panel: &a2
-    APP_URL: $APP_URL
-    APP_TIMEZONE: $APP_TIMEZONE
-    APP_SERVICE_AUTHOR: $APP_SERVICE_AUTHOR
-  mail: &a3
-    MAIL_FROM: $MAIL_FROM
-    MAIL_DRIVER: smtp
-    MAIL_HOST: $MAIL_HOST
-    MAIL_PORT: $MAIL_PORT
-    MAIL_USERNAME: $MAIL_USERNAME
-    MAIL_PASSWORD: $MAIL_PASSWORD
-    MAIL_ENCRYPTION: "true"
+x-panel-environment: &panel-environment
+  APP_URL: $APP_URL
+  APP_TIMEZONE: $APP_TIMEZONE
+  APP_SERVICE_AUTHOR: APP_SERVICE_AUTHOR
+  APP_ENV: "production"
+  APP_DEBUG: "false"
+  APP_ENVIRONMENT_ONLY: "false"
+  DB_HOST: "database"
+  DB_PORT: $MYSQL_PORT
+  DB_DATABASE: "panel"
+  DB_USERNAME: "pterodactyl"
+  DB_PASSWORD: &db-password $MYSQL_PASSWORD
+  CACHE_STORE: "redis"
+  SESSION_DRIVER: "redis"
+  SESSION_CONNECTION: "sessions"
+  QUEUE_CONNECTION: "redis"
+  REDIS_HOST: "cache"
+  REDIS_QUEUE_RETRY_AFTER: "90"
+  MAIL_MAILER: "smtp"
+  MAIL_FROM_ADDRESS: $MAIL_FROM
+  MAIL_HOST: $MAIL_HOST
+  MAIL_PORT: $MAIL_PORT
+  MAIL_USERNAME: $MAIL_USERNAME
+  MAIL_PASSWORD: $MAIL_PASSWORD
+  MAIL_ENCRYPTION: "tls"
+  QUEUE_WORKER_ENABLED: "true"
+  # Enable the scheduler on exactly one replica.
+  SCHEDULER_ENABLED: "true"
+
 services:
   database:
+    image: mariadb:11.4
     container_name: pterodactyl-database
-    image: mariadb:10.5
-    restart: always
-    command: --default-authentication-plugin=mysql_native_password
+    restart: unless-stopped
     volumes:
-      - $HOST_VOLUME_PATH/database:/var/lib/mysql
+      - "$HOST_VOLUME_PATH/database:/var/lib/mysql"
     environment:
-      <<: *a1
-      MYSQL_DATABASE: panel
-      MYSQL_USER: pterodactyl
+      MARIADB_PASSWORD: *db-password
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+      MARIADB_DATABASE: "panel"
+      MARIADB_USER: "pterodactyl"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     networks:
       - internal
   cache:
+    image: redis:7.4-alpine
     container_name: pterodactyl-cache
-    image: redis:alpine
-    restart: always
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - internal
   panel:
-    container_name: pterodactyl-panel
     image: ghcr.io/pterodactyl/panel:latest
-    restart: always
-    links:
-      - database
-      - cache
+    container_name: pterodactyl-panel
+    restart: unless-stopped
+    stop_grace_period: 90s
     ports:
       - $HOST_PORT_HTTP:$CONTAINER_PORT_HTTP
+    depends_on:
+      database:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
     volumes:
       - $HOST_VOLUME_PATH/var/:/app/var/
       - $HOST_VOLUME_PATH/logs/:/app/storage/logs
-    environment:
-      <<:
-        - *a2
-        - *a3
-      DB_PASSWORD: $MYSQL_PASSWORD
-      APP_ENV: production
-      APP_ENVIRONMENT_ONLY: "false"
-      CACHE_DRIVER: redis
-      SESSION_DRIVER: redis
-      QUEUE_DRIVER: redis
-      REDIS_HOST: cache
-      DB_HOST: database
-      DB_PORT: $MYSQL_PORT
+      - $HOST_VOLUME_PATH/extensions:/app/extensions"
+    environment: *panel-environment
     networks:
       - default
       - internal
