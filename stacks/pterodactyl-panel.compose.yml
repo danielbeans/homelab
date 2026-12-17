@@ -6,7 +6,7 @@ x-panel-environment: &panel-environment
   APP_ENV: "production"
   APP_DEBUG: "false"
   APP_ENVIRONMENT_ONLY: "false"
-  DB_HOST: "database"
+  DB_HOST: "pterodactyl-database"
   DB_PORT: $MYSQL_PORT
   DB_DATABASE: "panel"
   DB_USERNAME: "pterodactyl"
