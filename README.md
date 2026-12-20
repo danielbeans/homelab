@@ -57,3 +57,7 @@ flowchart TB
   Apps -. NFS .-> Storage
   Plex -. NFS .-> Storage
 ```
+
+## Todo
+- [ ] Finish migration-checklist validation steps
+- [ ] Turn on MediaFlow Proxy when upload speeds are faster (or figure out alternative)
