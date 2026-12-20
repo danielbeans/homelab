@@ -6,18 +6,3 @@
     opts: rw,hard,noatime,_netdev,x-systemd.mount-timeout=300
     state: mounted
   loop: "{{ nfs_mounts }}"
-
-- name: Create archive mount points
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: directory
-  loop: "{{ nfs_archives }}"
-
-- name: Add read-only archives to fstab without mounting them
-  ansible.posix.mount:
-    src: "{{ truenas_ip }}:{{ item.export }}"
-    path: "{{ item.path }}"
-    fstype: nfs4
-    opts: ro,_netdev,noauto
-    state: present
-  loop: "{{ nfs_archives }}"

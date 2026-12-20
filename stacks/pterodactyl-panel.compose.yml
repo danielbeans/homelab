@@ -75,7 +75,7 @@ services:
     volumes:
       - $HOST_VOLUME_PATH/var/:/app/var/
       - $HOST_VOLUME_PATH/logs/:/app/storage/logs
-      - $HOST_VOLUME_PATH/extensions:/app/extensions"
+      - $HOST_VOLUME_PATH/extensions:/app/extensions
     environment: *panel-environment
     networks:
       - default

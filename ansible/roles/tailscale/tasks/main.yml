@@ -1,4 +1,4 @@
-# Installs only. Joining is manual: stacks may reuse the old node's identity.
+# Installs only. Join by hand once: `sudo tailscale up --hostname=<vm>`.
 - name: Add the Tailscale repository
   ansible.builtin.deb822_repository:
     name: tailscale
