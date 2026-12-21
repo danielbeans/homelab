@@ -11,6 +11,7 @@
         rsync,
         unattended-upgrades,
         vim,
+        zsh,
       ]
     update_cache: true
     cache_valid_time: 3600
@@ -50,7 +51,23 @@
     group: daniel
     groups: "{{ ['sudo'] + (shared_groups | map(attribute='name')) }}"
     append: true
-    shell: /bin/bash
+    shell: /usr/bin/zsh
+
+# An existing ~/.zshrc stops zsh's first-login setup wizard. Never overwrites one.
+- name: Give daniel a starter .zshrc
+  ansible.builtin.copy:
+    dest: /home/daniel/.zshrc
+    content: |
+      HISTFILE=~/.zsh_history
+      HISTSIZE=10000
+      SAVEHIST=10000
+      setopt share_history hist_ignore_dups
+      autoload -Uz compinit && compinit
+      bindkey -e
+    owner: daniel
+    group: daniel
+    mode: "0644"
+    force: false
 
 - name: Create a group for each service user
   ansible.builtin.group:

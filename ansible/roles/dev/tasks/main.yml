@@ -20,10 +20,19 @@
       export PATH="$HOME/.local/share/mise/shims:$PATH"
     mode: "0644"
 
+# zshenv is read by every zsh, including the non-interactive ones that SSH tools run.
+- name: Put mise's tools on the PATH for zsh
+  ansible.builtin.lineinfile:
+    path: /etc/zsh/zshenv
+    line: export PATH="$HOME/.local/share/mise/shims:$PATH"
+
 - name: Activate mise in interactive shells
   ansible.builtin.lineinfile:
-    path: /etc/bash.bashrc
-    line: eval "$(mise activate bash)"
+    path: "{{ item.path }}"
+    line: eval "$(mise activate {{ item.shell }})"
+  loop:
+    - { path: /etc/bash.bashrc, shell: bash }
+    - { path: /etc/zsh/zshrc, shell: zsh }
 
 # Paseo is a service, so it gets a private Node in /opt/paseo. Projects never see it.
 - name: Install paseo's own Node
