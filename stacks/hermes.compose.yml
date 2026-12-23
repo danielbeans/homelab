@@ -6,7 +6,7 @@ services:
     restart: unless-stopped
     ports:
       - $HOST_PORT_API:$HOST_PORT_API
-      - $HOST_PORT_WEBAPP:$HOST_PORT_WEBAPP # Webapp
+      - $HOST_PORT_WEBAPP:$CONTAINER_PORT_WEBAPP # Webapp
     volumes:
       - $HOST_VOLUME_PATH:/opt/data
     environment:
