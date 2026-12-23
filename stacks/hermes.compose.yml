@@ -1,0 +1,22 @@
+---
+services:
+  hermes:
+    container_name: hermes
+    image: nousresearch/hermes-agent:latest
+    restart: unless-stopped
+    ports:
+      - $HOST_PORT_API:$HOST_PORT_API
+      - $HOST_PORT_WEBAPP:$HOST_PORT_WEBAPP # Webapp
+    volumes:
+      - $HOST_VOLUME_PATH:/opt/data
+    environment:
+      - TZ=$TIMEZONE
+      - HERMES_UID=$PUID
+      - HERMES_GID=$PGID
+      - API_SERVER_ENABLED=true
+      - API_SERVER_HOST=0.0.0.0
+      - API_SERVER_KEY=$API_SERVER_KEY
+      - HERMES_DASHBOARD_BASIC_AUTH_USERNAME=$WEBAPP_USER # DASHBOARD_* vars also cover the Webapp
+      - HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=$WEBAPP_PASSWORD
+      - HERMES_DASHBOARD_BASIC_AUTH_SECRET=$WEBAPP_SESSION_SECRET
+    command: ["gateway", "run"]
