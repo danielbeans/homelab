@@ -22,7 +22,7 @@
   roles:
     - { role: base, tags: base }
     - { role: nfs, tags: nfs }
-    - { role: docker, tags: docker }
+    - { role: docker, tags: docker, when: install_docker }
     - { role: tailscale, tags: tailscale }
 
 - name: Configure the dev VM
@@ -30,3 +30,9 @@
   become: true
   roles:
     - { role: dev, tags: dev }
+
+- name: Configure the hermes VM
+  hosts: hermes
+  become: true
+  roles:
+    - { role: hermes, tags: hermes }

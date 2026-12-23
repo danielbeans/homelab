@@ -1,0 +1,3 @@
+hermes_uid: 3101 # also the GID
+hermes_home: /home/hermes/.hermes # HERMES_HOME: config, .env, sessions, memories, skills
+hermes_webapp_port: 9120

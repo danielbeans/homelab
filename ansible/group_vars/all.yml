@@ -20,5 +20,6 @@ service_users:
 affinity: "" # host CPU threads the VM may run on, e.g. "0-7,16-23". Empty means any
 directories: []
 nfs_mounts: []
+install_docker: true
 docker_dns: []
 disable_dns_stub: false

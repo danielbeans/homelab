@@ -1,0 +1,118 @@
+- name: Install the installer's prerequisites
+  ansible.builtin.apt:
+    name: [git, tar, libatomic1] # the installer would otherwise need sudo for libatomic1
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the hermes group
+  ansible.builtin.group:
+    name: hermes
+    gid: "{{ hermes_uid }}"
+
+- name: Create the hermes user
+  ansible.builtin.user:
+    name: hermes
+    uid: "{{ hermes_uid }}"
+    group: hermes
+    shell: /bin/bash
+    password: "!" # no password login, and no sudo
+
+# Its systemd unit runs `systemd-run --user` for cron workers, which needs this user's manager at boot.
+- name: Keep the hermes user's systemd manager running
+  ansible.builtin.command: loginctl enable-linger hermes
+  args:
+    creates: /var/lib/systemd/linger/hermes
+
+# Clones the source to ~/.hermes/hermes-agent and brings its own uv, Python, Node and Chromium.
+- name: Install hermes
+  ansible.builtin.shell: |
+    set -o pipefail
+    curl -fsSL https://hermesagent.com/install.sh | bash -s -- --non-interactive --skip-computer-use
+  args:
+    executable: /bin/bash
+    creates: /home/hermes/.local/bin/hermes
+  become_user: hermes
+  environment:
+    HERMES_HOME: "{{ hermes_home }}"
+
+# Run as daniel, `hermes ...` runs as the hermes user. Service changes go through systemctl.
+- name: Add the hermes command
+  ansible.builtin.copy:
+    dest: /usr/local/bin/hermes
+    content: |
+      #!/bin/sh
+      exec sudo -i -u hermes env HERMES_HOME={{ hermes_home }} /home/hermes/.local/bin/hermes "$@"
+    mode: "0755"
+
+# Hermes writes its own unit (and rewrites it on `hermes update`), so Ansible does not template one.
+- name: Add the gateway service
+  ansible.builtin.command: >-
+    /home/hermes/.local/bin/hermes gateway install --system --run-as-user hermes
+    --if-missing --start-on-login --no-start-now
+  args:
+    creates: /etc/systemd/system/hermes-gateway.service
+    chdir: /home/hermes
+  environment:
+    HERMES_HOME: "{{ hermes_home }}"
+    SUDO_USER: hermes
+
+- name: Read the VM's Tailscale address and name
+  ansible.builtin.command: tailscale status --json
+  register: hermes_tailscale_status
+  changed_when: false
+  failed_when: false
+
+# Opened to the tailnet once the VM has joined. Sign-in is a Nous account, registered by hand.
+- name: Decide whether the Webapp goes on the tailnet
+  ansible.builtin.set_fact:
+    hermes_tailscale: "{{ hermes_tailscale_status.stdout | default('{}', true) | from_json }}"
+    hermes_on_tailnet: >-
+      {{ (hermes_tailscale_status.stdout | default('{}', true) | from_json).BackendState | default('') == 'Running' }}
+
+- name: Read the Webapp settings
+  ansible.builtin.command: /usr/local/bin/hermes config get --json {{ item.key }}
+  loop: "{{ hermes_settings | dict2items }}"
+  vars:
+    hermes_settings:
+      webapp.enabled: true
+      webapp.host: 127.0.0.1
+      webapp.port: "{{ hermes_webapp_port | int }}"
+      # The Host/Origin allowlist and sign-in links use this; empty means localhost only.
+      webapp.public_url: "{{ 'https://' ~ hermes_tailscale.Self.DNSName.rstrip('.') if hermes_on_tailnet else '' }}"
+      dashboard.trusted_proxies: ["127.0.0.1"] # tailscale serve, so Hermes sees the https scheme
+  register: hermes_current
+  changed_when: false
+
+# String settings are stored verbatim; anything else is given as JSON (true, 9120, ["..."]).
+- name: Set the Webapp settings
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/hermes
+      - config
+      - set
+      - "{{ item.item.key }}"
+      - "{{ item.item.value if item.item.value is string else item.item.value | to_json }}"
+  loop: "{{ hermes_current.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when: (item.stdout | from_json | default('', true)) != (item.item.value | default('', true))
+  notify: Restart hermes
+
+- name: Serve the Webapp on the tailnet
+  when: hermes_on_tailnet
+  block:
+    - name: Read the tailscale serve config
+      ansible.builtin.command: tailscale serve status --json
+      register: hermes_serve_status
+      changed_when: false
+
+    - name: Proxy https://<vm>.<tailnet>.ts.net to the Webapp
+      ansible.builtin.command: tailscale serve --bg --https=443 http://127.0.0.1:{{ hermes_webapp_port }}
+      when: ("127.0.0.1:" ~ hermes_webapp_port) not in hermes_serve_status.stdout
+
+- name: Start hermes
+  ansible.builtin.systemd_service:
+    name: hermes-gateway
+    state: started
+    enabled: true
+    daemon_reload: true
