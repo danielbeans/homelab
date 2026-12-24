@@ -28,18 +28,33 @@ uv run ansible-playbook configure.yml --limit <hosts,> --tags base   # one role
 uv run ansible-playbook configure.yml --limit <hosts,>               # all of them
 ```
 
-Paseo stays on localhost until dev has joined Tailscale and has a password. To open it on the tailnet,
-run `paseo daemon set-password` on dev as `daniel`, then `configure.yml --limit dev --tags dev` again.
-
-Upgrade paseo on the dev VM with
-`sudo env PATH=/opt/paseo/bin:$PATH npm install -g @getpaseo/cli@latest && sudo systemctl restart paseo`.
-
-Hermes keeps its Webapp on localhost until the VM has joined Tailscale. Then run `configure.yml --limit
-hermes --tags hermes` again to serve it at `https://hermes.<tailnet>.ts.net`, and on the VM as `daniel`:
-`hermes auth add nous`, `hermes webapp register --public-url https://hermes.<tailnet>.ts.net`, then
-`sudo systemctl restart hermes-gateway`. `hermes ...` run as `daniel` runs as the `hermes` user, which
-has no sudo. Upgrade with `hermes update`.
-
 - Changing cores, memory or disk in the inventory does not affect a VM that already exists.
 - If `create.yml` fails halfway, remove that VM in Proxmox before running it again.
 - After recreating a VM, clear its old SSH host key: `ssh-keygen -R <ip>`.
+
+### Paseo
+
+Paseo stays on localhost until dev has joined Tailscale and has a password.
+
+1. `uv run ansible-playbook create.yml --limit dev`, then `configure.yml --limit dev`.
+2. On dev, join the tailnet: `sudo tailscale up --hostname=dev`.
+3. On dev as `daniel`, set a password: `paseo daemon set-password`.
+4. `uv run ansible-playbook configure.yml --limit dev --tags dev` to open paseo on the tailnet.
+
+To upgrade, run on dev:
+`sudo env PATH=/opt/paseo/bin:$PATH npm install -g @getpaseo/cli@latest && sudo systemctl restart paseo`.
+
+### Hermes
+
+Hermes runs as its own `hermes` user, which has no sudo. Run as `daniel`, `hermes ...` runs as that user.
+Its Webapp stays on localhost until the VM has joined Tailscale.
+
+1. `uv run ansible-playbook create.yml --limit hermes`, then `configure.yml --limit hermes`.
+2. On hermes, join the tailnet: `sudo tailscale up --hostname=hermes`.
+3. `uv run ansible-playbook configure.yml --limit hermes --tags hermes` to serve the Webapp at
+   `https://hermes.<tailnet>.ts.net` through `tailscale serve`.
+4. On hermes, sign in with Nous: `hermes auth add nous`.
+5. Register the Webapp: `hermes webapp register --public-url https://hermes.<tailnet>.ts.net`.
+6. `sudo systemctl restart hermes-gateway`, then open `https://hermes.<tailnet>.ts.net`.
+
+To upgrade, run `hermes update` on hermes.
